@@ -1,0 +1,10 @@
+{
+  "transferId": "0194a3b2-7c41-7d2e-9b11-5f3c2a8e4d10",
+  "fromAccountId": "0194a3a0-1111-7000-8000-000000000001",
+  "toAccountId": "0194a3a0-2222-7000-8000-000000000002",
+  "senderUserId": "0194a39f-3333-7000-8000-000000000003",
+  "amount": 4250.00,
+  "currency": "CAD",
+  "requestedAt": "2027-02-03T14:05:09.1234567+00:00",
+  "fromAccountOpenedAt": "2027-01-30T10:00:00+00:00"
+}

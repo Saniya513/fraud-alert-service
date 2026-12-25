@@ -1,0 +1,11 @@
+{
+  "transferId": "0194a3b2-7c41-7d2e-9b11-5f3c2a8e4d10",
+  "decision": "Hold",
+  "riskScore": 55,
+  "reasons": [
+    { "code": "BIG_FIRST_PAYMENT", "message": "First transfer to this receiver and $3,000.00 or more" },
+    { "code": "NEW_ACCOUNT_BIG_SEND", "message": "Sending account is 4 days old" }
+  ],
+  "ruleSetVersion": "2027.1",
+  "checkedAt": "2027-02-03T14:05:09.084Z"
+}
