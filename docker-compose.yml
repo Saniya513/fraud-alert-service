@@ -1,0 +1,31 @@
+# Run the Fraud Alert Service on its own:  cp .env.example .env && docker compose up --build
+# Swagger: http://localhost:8081/swagger-ui.html   Health: http://localhost:8081/actuator/health
+services:
+  fraud-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: fraud_alert
+      POSTGRES_USER: fraud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    volumes:
+      - fraud-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fraud -d fraud_alert"]
+      interval: 3s
+      retries: 20
+
+  fraud-alert:
+    build: .
+    ports:
+      - "8081:8081"
+    environment:
+      DATABASE_URL: jdbc:postgresql://fraud-db:5432/fraud_alert
+      DATABASE_USERNAME: fraud
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      FRAUD_API_KEY: ${FRAUD_API_KEY:?Copy .env.example to .env first}
+    depends_on:
+      fraud-db:
+        condition: service_healthy
+
+volumes:
+  fraud-pgdata:

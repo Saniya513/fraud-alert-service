@@ -1,0 +1,52 @@
+# Run BOTH projects together, wired up. Clone the two repos side by side first:
+#   money-transfer-service/   (project 1, C#)
+#   fraud-alert-service/      (this repo)
+# Then, from this folder:
+#   cp .env.example .env    (also set JWT_SIGNING_KEY, see below)
+#   docker compose -f docker-compose.full.yml up --build
+# Bank app: http://localhost:8080   Fraud service: http://localhost:8081/swagger-ui.html
+services:
+  fraud-db:
+    extends: { file: docker-compose.yml, service: fraud-db }
+
+  fraud-alert:
+    extends: { file: docker-compose.yml, service: fraud-alert }
+    depends_on:
+      fraud-db:
+        condition: service_healthy
+
+  bank-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: money_transfer
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - bank-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+
+  money-transfer:
+    build: ../money-transfer-service
+    ports:
+      - "8080:8080"
+    environment:
+      ConnectionStrings__Default: Host=bank-db;Database=money_transfer;Username=postgres;Password=${POSTGRES_PASSWORD}
+      # At least 32 characters. Add it to .env.
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Add JWT_SIGNING_KEY to .env}
+      Demo__Seed: "true"
+      Demo__Password: ${DEMO_PASSWORD:-Demo1234!}
+      # This is what switches the bank app from its built-in C# rules to this service.
+      FraudService__BaseUrl: http://fraud-alert:8081/
+      FraudService__ApiKey: ${FRAUD_API_KEY}
+    depends_on:
+      bank-db:
+        condition: service_healthy
+      fraud-alert:
+        condition: service_started
+
+volumes:
+  fraud-pgdata:
+  bank-pgdata:
