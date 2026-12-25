@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: fraud-alert-service
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/fraud_alert}
+    username: ${DATABASE_USERNAME:fraud}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+fraud:
+  security:
+    api-key: ${FRAUD_API_KEY:}
+  # Made-up Canadian dollar limits. Change them here, not in the code.
+  rules:
+    version: "2027.1"
+    business-zone: America/Toronto
+    large-amount:
+      threshold: 10000.00
+    rapid-fire:
+      max-transfers: 5
+      window: 10m
+    big-first-payment:
+      threshold: 3000.00
+    daily-limit:
+      limit: 25000.00
+    just-under-limit:
+      from: 9000.00
+      to: 9999.99
+      count: 3
+      window: 24h
+    new-account:
+      max-age: 7d
+      threshold: 2000.00
