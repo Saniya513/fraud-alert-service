@@ -2,15 +2,13 @@
 
 [![CI](https://github.com/Saniya513/fraud-alert-service/actions/workflows/ci.yml/badge.svg)](https://github.com/Saniya513/fraud-alert-service/actions/workflows/ci.yml)
 
-A Java and Spring Boot service that checks every money transfer **before** it happens and answers in milliseconds: **Allow** it, **Hold** it for a person to review, or **Reject** it, always with the reasons.
+A Spring Boot service that checks a money transfer before it goes through and answers Allow, Hold or Reject, with the reasons.
 
-It is the fraud checker for my [Money Transfer Service](https://github.com/Saniya513/money-transfer-service), a C# banking app. The two are separate services in two languages, each with its own database, and they talk through one HTTP call. If this service is slow or down, the bank app falls back to its own built-in rules, so customers can always send money.
+It's the fraud checker for my [Money Transfer Service](https://github.com/Saniya513/money-transfer-service) (C#). Each service has its own database and they talk over one HTTP call. If this one is slow or down, the C# app falls back to its own rules.
 
-**Stack:** Java 25 · Spring Boot 4.2 · Spring Data JPA · PostgreSQL · Flyway · Spring Security · JUnit 5 · Mockito · Testcontainers · Docker · GitHub Actions
+Stack: Java 25, Spring Boot 4.2, Spring Data JPA, PostgreSQL, Flyway, Spring Security, JUnit 5, Mockito, Testcontainers, Docker, GitHub Actions.
 
-> All people, accounts and amounts are made up. No real bank is involved, and no keys or passwords are stored in this repository.
-
----
+All accounts and amounts are made up.
 
 ## How it fits together
 
@@ -29,20 +27,18 @@ flowchart LR
     JPA --> DB[(PostgreSQL<br/>own database)]
 ```
 
-One check, step by step:
+For each check:
 
-1. The bank app has passed its own balance and account checks but has not moved any money yet. It posts the transfer as JSON with an `X-Api-Key` header.
-2. A Spring Security filter checks the key (constant-time comparison). A wrong or missing key gets `401`.
-3. Bean Validation checks every field: amount above zero with at most two decimals, a three-letter currency, real timestamps. Bad input gets `400`.
-4. If this transfer ID was already checked, the saved answer is returned. A retry never gets a different verdict.
-5. One query loads the sending account's last 24 hours, so the rules never touch the database themselves.
-6. All six rules run. The strictest action wins (Reject > Hold > Allow) and the points add up to a risk score, capped at 100.
-7. The check, its reasons and (for Hold or Reject) an alert are saved in one database transaction, then the verdict is returned.
-8. Later, when an admin approves or rejects a held transfer, the bank app reports the outcome. The alert closes, and reversed money stops counting toward the daily total.
+1. The API key is checked by a Spring Security filter (401 if wrong), and the body by Bean Validation (400 if bad).
+2. If the transfer ID was already checked, the saved verdict comes back.
+3. One query loads the sending account's last 24 hours, and all six rules run on that.
+4. The strictest action wins and the points add up to a risk score (max 100).
+5. The check, its reasons and an alert (for Hold or Reject) are saved in one transaction.
+6. Later the C# app reports the outcome, which closes the alert. Reversed transfers stop counting toward the daily total.
 
 ## The rules
 
-Each rule is one class implementing the `FraudRule` interface. Spring injects every rule into the `RuleEngine`, so a new rule is one new class plus its test (the Strategy pattern). The limits live in [`application.yml`](src/main/resources/application.yml), not in the code.
+Each rule is a class implementing `FraudRule`, and Spring injects all of them into `RuleEngine`. Limits are in [`application.yml`](src/main/resources/application.yml).
 
 | Code | Fires when | Action | Points |
 |---|---|---|---|
@@ -53,11 +49,11 @@ Each rule is one class implementing the `FraudRule` interface. Spring injects ev
 | `JUST_UNDER_LIMIT` | Third transfer in 24 hours between $9,000 and $9,999.99 (splitting a sum to dodge the large amount check) | Hold | 35 |
 | `NEW_ACCOUNT_BIG_SEND` | Sending account under 7 days old and $2,000 or more | Hold | 25 |
 
-The C# fallback in the bank app has only the first four, so this service is the smarter checker and the C# rules are the safety net.
+The C# fallback only has the first four.
 
 ## The contract
 
-This JSON is the only thing the two projects share. Example files live in [`src/test/resources/contract`](src/test/resources/contract), and a test checks that the service answers the example request with exactly the example response's fields.
+This is the only thing the two projects share. The example files are in [`src/test/resources/contract`](src/test/resources/contract) and a test checks the service still matches them.
 
 ```http
 POST /api/v1/fraud-checks
@@ -91,11 +87,11 @@ Content-Type: application/json
 }
 ```
 
-Amounts are read straight into `BigDecimal`, never `double`. The transfer ID is also the idempotency key: the same ID with the same details returns the saved answer, and the same ID with different details gets `409 Conflict`.
+Amounts are `BigDecimal`. The transfer ID doubles as the idempotency key: same ID and same details returns the saved answer, same ID with different details is a 409.
 
 ## API
 
-Swagger UI is at **`/swagger-ui.html`** when the service is running. Every error uses the standard [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) shape.
+Swagger UI is at `/swagger-ui.html`. Errors use [Problem Details](https://www.rfc-editor.org/rfc/rfc9457).
 
 | Method | Endpoint | What it does |
 |---|---|---|
@@ -108,12 +104,12 @@ Swagger UI is at **`/swagger-ui.html`** when the service is running. Every error
 
 ## Database
 
-Three tables, created by [Flyway](src/main/resources/db/migration). This service never reads the bank app's database: it keeps its own record of every transfer it judged, which is all the history rules need.
+Three tables, created by [Flyway](src/main/resources/db/migration). The history rules only use this service's own records, never the C# app's database.
 
 | Table | Purpose |
 |---|---|
-| `fraud_checks` | One row per transfer. `transfer_id` is unique, which is what makes retries safe, even when two identical requests race. |
-| `check_reasons` | One row per rule that fired, in words a reviewer can read. |
+| `fraud_checks` | One row per transfer. `transfer_id` is unique, so two identical requests racing still save one row. |
+| `check_reasons` | One row per rule that fired. |
 | `alerts` | Opened for every Hold or Reject, closed when the outcome arrives. |
 
 ## Running it
@@ -139,7 +135,7 @@ Clone both repos side by side (`money-transfer-service/` and `fraud-alert-servic
 docker compose -f docker-compose.full.yml up --build
 ```
 
-The bank app is at http://localhost:8080 and already points at this service. Sign in as a demo customer and send $2,500 from a brand new account: it is held with the reason `NEW_ACCOUNT_BIG_SEND`, a rule only this service has. Stop this service and send again, and the bank app's C# rules answer instead.
+The C# app is at http://localhost:8080 and already points at this service. Sending $2,500 from a new account gets held with `NEW_ACCOUNT_BIG_SEND`, which only this service has. Stop this service and the C# rules answer instead.
 
 ### Without Docker
 
@@ -166,14 +162,11 @@ export FRAUD_API_KEY=<at least 16 characters>
 
 GitHub Actions runs all of them, and builds the Docker image, on every push.
 
-## Design decisions
+## Notes
 
-- **Why a separate service?** Fraud rules change often and usually belong to a different team. A separate service can be changed, deployed and scaled without touching the code that moves money.
-- **What if it's down?** The bank app waits at most 2 seconds, then its own C# rules decide. No transfer goes unchecked, and customers aren't blocked.
-- **Why its own database?** Sharing a database couples two services. Owning its data means either side can change its tables freely.
-- **Why hold instead of reject?** Blocking good customers costs trust. A hold lets a person check, which is how real fraud teams work. Only the hard daily limit rejects.
-- **How are time rules tested?** Rules judge time from the transfer's own timestamp, and the service gets the current time from an injected `Clock`, so tests give the same result every run.
-- **Known limit:** two different transfers from the same account arriving at the very same moment are judged in parallel, so a rapid fire count can be off by one. For a fraud signal that is acceptable; the money-safety guarantees live in the bank app's database transactions.
+- A separate service with its own database, so the rules can change and deploy without touching the code that moves money.
+- Rules use the transfer's own timestamp and an injected `Clock`, so time-based tests are repeatable.
+- Known limit: two different transfers from the same account arriving at the same instant are judged in parallel, so the rapid-fire count can be off by one. The balance safety lives in the C# app's transactions, so I left it.
 
 ## Project structure
 
@@ -187,6 +180,6 @@ src/main/java/io/github/saniya513/fraudalert/
 └── config/     Clock and OpenAPI setup
 ```
 
-## About
+---
 
-Designed and developed by Saniya as a portfolio project for banking and backend developer roles. AI tools were used for help during development.
+Built by Saniya. AI tools were used for help during development.
