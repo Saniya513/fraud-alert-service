@@ -1,0 +1,22 @@
+# Render Blueprint: free hosted Fraud Alert Service. The database is on Neon (free, doesn't expire).
+# On render.com: New > Blueprint > pick this repo. Render asks for the values marked sync: false.
+services:
+  - type: web
+    name: fraud-alert-service
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: "8081"
+      - key: DATABASE_URL        # jdbc:postgresql://<Neon host>/fraud_alert?sslmode=require
+        sync: false
+      - key: DATABASE_USERNAME   # Neon role, e.g. neondb_owner
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: FRAUD_API_KEY       # 16+ characters; the Money Transfer app sends the same value
+        sync: false
+      # The free plan has 512 MB of memory: keep the JVM small.
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1"
