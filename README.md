@@ -147,6 +147,19 @@ export FRAUD_API_KEY=<at least 16 characters>
 ./mvnw spring-boot:run
 ```
 
+### Online (free)
+
+`render.yaml` runs it on Render's free plan with the database on Neon's free plan:
+
+1. On https://neon.com, create a project `fraud-alert` with a database `fraud_alert`. Under **Connect**, turn connection pooling off and note the host, role and password.
+2. On https://render.com, **New → Blueprint**, pick this repo, and fill in:
+   - `DATABASE_URL`: `jdbc:postgresql://<host>/fraud_alert?sslmode=require`
+   - `DATABASE_USERNAME` and `DATABASE_PASSWORD`: the Neon role and password
+   - `FRAUD_API_KEY`: a long random value, also given to the Money Transfer app
+3. Check `https://<your-service>.onrender.com/actuator/health`.
+
+The free service sleeps after 15 minutes without visits. When it's asleep, the Money Transfer app's 2 second timeout runs out and its own rules decide, which is the fallback working as designed.
+
 ## Tests
 
 ```bash
