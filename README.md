@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Saniya513/fraud-alert-service/actions/workflows/ci.yml/badge.svg)](https://github.com/Saniya513/fraud-alert-service/actions/workflows/ci.yml)
 
+**Live API docs:** https://fraud-alert-service.onrender.com/swagger-ui.html. The live [Money Transfer Service](https://money-transfer-service-krca.onrender.com) calls it for every transfer. Calls need an API key, so the docs page is the part anyone can open. It's on a free plan, so the first load can take about a minute.
+
 A Spring Boot service that checks a money transfer before it goes through and answers Allow, Hold or Reject, with the reasons.
 
 It's the fraud checker for my [Money Transfer Service](https://github.com/Saniya513/money-transfer-service) (C#). Each service has its own database and they talk over one HTTP call. If this one is slow or down, the C# app falls back to its own rules.
@@ -195,4 +197,4 @@ src/main/java/io/github/saniya513/fraudalert/
 
 ---
 
-Built by Saniya. AI tools were used for help during development.
+Built by Saniya. AI coding tools helped during development.
